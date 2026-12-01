@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Todo</title>
+<meta name="theme-color" content="#4f46e5">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f5f6fb;--card:#fff;--ink:#1f2333;--muted:#7a7f94;--accent:#4f46e5;--danger:#e5484d;--ok:#16a34a}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--accent);color:#fff;padding:16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:20px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:15px}
+main{padding:16px;max-width:640px;margin:auto;padding-bottom:100px}
+.cats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cat{background:var(--card);border-radius:16px;padding:18px;box-shadow:0 2px 8px rgba(0,0,0,.06);border:0;text-align:left;font-size:17px;font-weight:600;color:var(--ink)}
+.cat .ico{font-size:30px;display:block;margin-bottom:6px}
+.cat small{display:block;color:var(--muted);font-weight:400;margin-top:4px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-bottom:10px;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.row{display:flex;align-items:center;gap:10px}
+.grow{flex:1;min-width:0}
+.title{font-weight:600;font-size:16px}
+.muted{color:var(--muted);font-size:13px}
+.btn{border:0;border-radius:10px;padding:10px 14px;font-size:15px;background:#e8e9f3;color:var(--ink);text-decoration:none;display:inline-block}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.danger{background:var(--danger);color:#fff}
+.btn.small{padding:6px 10px;font-size:13px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.fab{position:fixed;right:20px;bottom:24px;background:var(--accent);color:#fff;border:0;border-radius:30px;padding:14px 20px;font-size:16px;box-shadow:0 6px 16px rgba(79,70,229,.4);display:none}
+.task.done .ttext{text-decoration:line-through;color:var(--muted)}
+.ttext{word-wrap:break-word;white-space:pre-wrap}
+input[type=text],input[type=url],input[type=datetime-local],select,textarea{width:100%;padding:12px;border:1px solid #d8dae6;border-radius:10px;font-size:16px;font-family:inherit;background:#fff}
+textarea{min-height:70px}
+textarea.paste{min-height:150px;font-size:15px}
+input[type=checkbox]{width:24px;height:24px;flex:none}
+audio{width:100%;margin-top:8px;height:40px}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.modal-bg.show{display:flex}
+.modal{background:#fff;width:100%;max-width:640px;border-radius:18px 18px 0 0;padding:18px;max-height:92vh;overflow:auto}
+.modal h2{margin:0 0 8px;font-size:18px}
+label{display:block;font-size:13px;color:var(--muted);margin:14px 0 4px}
+.rec{background:var(--danger)!important;color:#fff!important}
+.bell{color:#d97706;font-size:13px}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.banner{background:#eef0ff;border:1px solid #c7cbff;padding:12px;border-radius:12px;font-size:14px;margin-bottom:14px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:60;max-width:90%}
+h3{font-size:15px;margin:22px 0 8px}
+.choice{display:flex;gap:8px;margin-top:4px}
+.choice label{flex:1;margin:0;border:2px solid #d8dae6;border-radius:10px;padding:10px;text-align:center;color:var(--ink);font-size:15px}
+.choice input{display:none}
+.choice label:has(input:checked){border-color:var(--accent);background:#eef0ff;font-weight:600}
+.preview{background:#f5f6fb;border-radius:10px;padding:10px 12px;max-height:180px;overflow:auto;font-size:14px;margin-top:6px}
+.preview div{padding:3px 0}
+.preview .d{text-decoration:line-through;color:var(--muted)}
+.ok{color:var(--ok)} .err{color:var(--danger)}
+</style>
+</head>
+<body>
+
+<header>
+  <button id="back" onclick="goBack()">←</button>
+  <h1 id="htitle">My Todo</h1>
+  <button id="syncBtn" onclick="settingsModal()">⚙️</button>
+</header>
+
+<main id="main"></main>
+<button class="fab" id="fab"></button>
+
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal" id="modalBox"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   1. SETTINGS
+   ========================================================= */
+const CATS = [
+  {id:'work',      name:'Work',      ico:'💼'},
+  {id:'home',      name:'Home',      ico:'🏠'},
+  {id:'groceries', name:'Groceries', ico:'🛒'},
+  {id:'personal',  name:'Personal',  ico:'🙋'},
+  {id:'family',    name:'Family',    ico:'👨‍👩‍👦'}
+];
+const MAX_TASKS = 20;
+
+/* =========================================================
+   2. DATA ON THIS PHONE + SYNC QUEUE
+   How it works (simple version):
+   - Every change is written as a small "operation" (e.g. addTask).
+   - It is done on the phone at once, and put in a queue.
+   - The queue is sent to your Google server when there is internet.
+   - The server sends back the full, latest data (including tasks
+     you added from Telegram).
+   ========================================================= */
+const LS = {
+  get(k, d){ try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch(e){ return d; } },
+  set(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){ toast('Phone storage is full'); } }
+};
+let data  = LS.get('mytodo_v1', {lists:[]});
+let queue = LS.get('mytodo_queue', []);
+let cfg   = LS.get('mytodo_cfg', {url:'', key:'', bot:''});
+let view  = {page:'home', cat:null, listId:null};
+let syncState = 'local';      // local | ok | offline | busy
+
+function saveAll(){ LS.set('mytodo_v1', data); LS.set('mytodo_queue', queue); }
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $ = s => document.querySelector(s);
+
+/* ---- voice notes cache (IndexedDB) ---- */
+const dbP = new Promise((res, rej) => {
+  try {
+    const r = indexedDB.open('mytodo_audio', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('a');
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  } catch(e){ rej(e); }
+});
+async function putAudio(id, blob){
+  const db = await dbP;
+  return new Promise((res, rej) => {
+    const t = db.transaction('a','readwrite');
+    t.objectStore('a').put(blob, id);
+    t.oncomplete = res; t.onerror = () => rej(t.error);
+  });
+}
+async function getAudio(id){
+  try {
+    const db = await dbP;
+    return await new Promise(res => {
+      const r = db.transaction('a').objectStore('a').get(id);
+      r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+    });
+  } catch(e){ return null; }
+}
+const blobToB64 = blob => new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.readAsDataURL(blob); });
+function b64ToBlob(b64, mime){
+  const bin = atob(b64), arr = new Uint8Array(bin.length);
+  for(let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return new Blob([arr], {type:mime});
+}
+
+/* ---- upgrade data from the first version of the app ---- */
+const migrateP = (async () => {
+  if(data.v === 2) return;
+  for(const l of data.lists){
+    queue.push({type:'addList', id:l.id, cat:l.cat, title:l.title, remindAt:l.remindAt || null, created:Date.now()});
+    for(const t of l.tasks){
+      if(t.audioId){
+        const b = await getAudio(t.audioId);
+        if(b){ t.voice = 'local:' + t.audioId; await putAudio(t.voice, b); }
+        delete t.audioId;
+      }
+      queue.push({type:'addTask', id:t.id, listId:l.id, text:t.text, done:t.done, remindAt:t.remindAt || null, voice:t.voice || null});
+    }
+  }
+  data.v = 2; saveAll();
+})();
+
+/* ---- the same rules the server uses ---- */
+function applyOp(d, op){
+  const L = id => d.lists.find(l => l.id === id);
+  const T = id => { for(const l of d.lists){ const t = l.tasks.find(x => x.id === id); if(t) return {l, t}; } return null; };
+  switch(op.type){
+    case 'addList':
+      if(!L(op.id)) d.lists.push({id:op.id, cat:op.cat, title:op.title, remindAt:op.remindAt || null, fired:false, created:op.created || Date.now(), tasks:[]});
+      break;
+    case 'updateList': {
+      const l = L(op.id); if(!l) break;
+      if(op.title !== undefined) l.title = op.title;
+      if(op.cat !== undefined) l.cat = op.cat;
+      if(op.remindAt !== undefined && op.remindAt !== l.remindAt){ l.remindAt = op.remindAt; l.fired = false; }
+      break;
+    }
+    case 'deleteList': d.lists = d.lists.filter(l => l.id !== op.id); break;
+    case 'addTask': {
+      const l = L(op.listId);
+      if(!l || l.tasks.length >= MAX_TASKS || T(op.id)) break;
+      l.tasks.push({id:op.id, text:op.text || '', done:!!op.done, remindAt:op.remindAt || null, fired:false, voice:op.voice || null, voiceTg:null});
+      break;
+    }
+    case 'updateTask': {
+      const f = T(op.id); if(!f) break;
+      const t = f.t;
+      if(op.text !== undefined) t.text = op.text;
+      if(op.done !== undefined) t.done = op.done;
+      if(op.voice !== undefined && op.voice !== t.voice){ t.voice = op.voice; t.voiceTg = null; }
+      if(op.remindAt !== undefined && op.remindAt !== t.remindAt){ t.remindAt = op.remindAt; t.fired = false; }
+      break;
+    }
+    case 'deleteTask': { const f = T(op.id); if(f) f.l.tasks = f.l.tasks.filter(x => x.id !== op.id); break; }
+  }
+}
+
+// Use this for EVERY change
+function doOp(op){
+  applyOp(data, op);
+  queue.push(op);
+  saveAll();
+  render();
+  flush();
+}
+
+/* =========================================================
+   3. TALKING TO THE GOOGLE SERVER
+   ========================================================= */
+async function api(body){
+  const r = await fetch(cfg.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
+                                  body:JSON.stringify(Object.assign({key:cfg.key}, body))});
+  const j = await r.json();
+  if(!j.ok) throw new Error(j.error || 'Server error');
+  return j;
+}
+async function apiGet(params){
+  const r = await fetch(cfg.url + '?' + new URLSearchParams(Object.assign({key:cfg.key}, params)));
+  const j = await r.json();
+  if(!j.ok) throw new Error(j.error || 'Server error');
+  return j;
+}
+
+let flushing = false;
+async function flush(){
+  if(!cfg.url || flushing || !queue.length) return;
+  flushing = true; setSync('busy');
+  try {
+    await migrateP;
+    // 1) upload voice notes recorded on this phone
+    for(const op of queue){
+      if(op.voice && op.voice.startsWith('local:')){
+        const oldId = op.voice, b = await getAudio(oldId);
+        if(!b){ replaceVoiceId(oldId, null); continue; }
+        const r = await api({action:'uploadVoice', b64:await blobToB64(b), mime:b.type || 'audio/webm'});
+        await putAudio(r.id, b);
+        replaceVoiceId(oldId, r.id);
+      }
+    }
+    // 2) send all changes, get back the latest data
+    const sent = queue.slice();
+    const r = await api({action:'ops', ops:sent});
+    queue = queue.slice(sent.length);
+    setServerData(r.data);
+    setSync('ok');
+  } catch(e){
+    setSync('offline');
+  } finally { flushing = false; }
+}
+function replaceVoiceId(oldId, newId){
+  queue.forEach(op => { if(op.voice === oldId) op.voice = newId; });
+  data.lists.forEach(l => l.tasks.forEach(t => { if(t.voice === oldId) t.voice = newId; }));
+  saveAll();
+}
+function setServerData(serverData){
+  const before = JSON.stringify(data.lists);
+  data = {v:2, lists:serverData.lists};
+  queue.forEach(op => applyOp(data, op));        // keep changes not sent yet
+  saveAll();
+  if(JSON.stringify(data.lists) !== before) refresh();
+}
+async function sync(){
+  if(!cfg.url) return;
+  if(queue.length) return flush();
+  try { const r = await apiGet({}); if(r.bot) cfg.bot = r.bot; setServerData(r.data); setSync('ok'); }
+  catch(e){ setSync('offline'); }
+}
+setInterval(() => { if(!document.hidden) sync(); }, 30000);
+document.addEventListener('visibilitychange', () => { if(!document.hidden) sync(); });
+window.addEventListener('online', sync);
+
+function setSync(s){
+  syncState = cfg.url ? s : 'local';
+  $('#syncBtn').textContent = {local:'⚙️', ok:'☁️', offline:'⚠️', busy:'🔄'}[syncState];
+}
+
+/* =========================================================
+   4. HELPERS
+   ========================================================= */
+const getList = id => data.lists.find(l => l.id === id);
+const catOf = id => CATS.find(c => c.id === id) || CATS[0];
+function fmt(ts){ return new Date(ts).toLocaleString([], {day:'numeric', month:'short', hour:'numeric', minute:'2-digit'}); }
+function toLocalInput(ts){
+  if(!ts) return '';
+  const d = new Date(ts); d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0,16);
+}
+let toastTimer;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 3000);
+}
+// don't redraw the screen while you are typing in it
+function refresh(){
+  const a = document.activeElement;
+  if(a && $('#main').contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+  render();
+}
+
+/* =========================================================
+   5. SCREENS
+   ========================================================= */
+function render(){
+  const main = $('#main'), h = $('#htitle'), back = $('#back'), fab = $('#fab');
+
+  if(view.page === 'home'){
+    h.textContent = 'My Todo';
+    back.style.visibility = 'hidden';
+    fab.style.display = 'none';
+    main.innerHTML =
+      telegramBanner() + pasteBoxHtml() +
+      '<p class="muted">Select a category</p><div class="cats">' +
+      CATS.map(c => {
+        const n = data.lists.filter(l => l.cat === c.id).length;
+        return `<button class="cat" onclick="openCat('${c.id}')"><span class="ico">${c.ico}</span>${c.name}<small>${n} list${n==1?'':'s'}</small></button>`;
+      }).join('') + '</div>' + upcomingHtml();
+    return;
+  }
+
+  if(view.page === 'cat'){
+    const c = catOf(view.cat);
+    h.textContent = c.ico + ' ' + c.name;
+    back.style.visibility = 'visible';
+    fab.style.display = 'block';
+    fab.textContent = '+ New list';
+    fab.onclick = () => listModal();
+    const lists = data.lists.filter(l => l.cat === view.cat);
+    main.innerHTML = lists.length
+      ? lists.map(l => {
+          const done = l.tasks.filter(t => t.done).length;
+          return `<div class="card row">
+            <div class="grow" onclick="openList('${l.id}')">
+              <div class="title">${esc(l.title)}</div>
+              <div class="muted">${done}/${l.tasks.length} done
+                ${l.remindAt && !l.fired ? '<span class="bell"> · ⏰ ' + fmt(l.remindAt) + '</span>' : ''}</div>
+            </div>
+            <button class="btn small" onclick="listModal('${l.id}')">Edit</button>
+          </div>`;
+        }).join('')
+      : '<div class="empty">No lists yet.<br>Tap “+ New list” (e.g. <b>Mr DIY</b>).</div>';
+    return;
+  }
+
+  const l = getList(view.listId);
+  if(!l){ view.page = 'cat'; return render(); }
+  h.textContent = l.title;
+  back.style.visibility = 'visible';
+  fab.style.display = 'block';
+  fab.textContent = `+ Add task (${l.tasks.length}/${MAX_TASKS})`;
+  fab.onclick = () => taskModal();
+  main.innerHTML = l.tasks.length
+    ? l.tasks.map(t => `
+      <div class="card task ${t.done ? 'done' : ''}">
+        <div class="row">
+          <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask('${t.id}')">
+          <div class="grow">
+            <div class="ttext">${t.text ? esc(t.text) : '🎤 Voice note'}</div>
+            ${t.remindAt && !t.fired && !t.done ? `<div class="bell">⏰ ${fmt(t.remindAt)}</div>` : ''}
+          </div>
+          <button class="btn small" onclick="taskModal('${t.id}')">Edit</button>
+        </div>
+        ${t.voice ? `<audio controls data-voice="${esc(t.voice)}"></audio>` : ''}
+      </div>`).join('')
+    : '<div class="empty">No tasks yet.<br>Tap “+ Add task”. Type it, record it, or both.</div>';
+  loadAudios();
+}
+
+async function loadAudios(){
+  for(const el of document.querySelectorAll('audio[data-voice]')){
+    const id = el.dataset.voice;
+    let b = await getAudio(id);
+    if(!b && cfg.url && !id.startsWith('local:')){
+      try { const r = await apiGet({action:'audio', id}); b = b64ToBlob(r.b64, r.mime); await putAudio(id, b); } catch(e){}
+    }
+    if(b) el.src = URL.createObjectURL(b);
+  }
+}
+
+function openCat(id){ view = {page:'cat', cat:id, listId:null}; render(); }
+function openList(id){ view.page = 'list'; view.listId = id; render(); }
+function goBack(){ view.page = view.page === 'list' ? 'cat' : 'home'; render(); }
+
+function telegramBanner(){
+  if(cfg.url) return '';
+  return `<div class="banner">🤖 <b>Get reminders on Telegram</b> and add tasks by chatting with your own bot.<br>
+    <button class="btn primary small" style="margin-top:8px" onclick="settingsModal()">Connect</button></div>`;
+}
+
+function upcomingHtml(){
+  const items = [];
+  for(const l of data.lists){
+    if(l.remindAt && !l.fired) items.push({ts:l.remindAt, text:l.title, sub:catOf(l.cat).name, id:l.id});
+    for(const t of l.tasks) if(t.remindAt && !t.fired && !t.done)
+      items.push({ts:t.remindAt, text:t.text || '🎤 Voice note', sub:l.title, id:l.id});
+  }
+  if(!items.length) return '';
+  items.sort((a,b) => a.ts - b.ts);
+  return '<h3>⏰ Coming up</h3>' + items.slice(0,5).map(i =>
+    `<div class="card" onclick="view.cat=getList('${i.id}').cat;openList('${i.id}')">
+       <div class="title">${esc(i.text)}</div>
+       <div class="muted">${esc(i.sub)} · ${fmt(i.ts)}</div></div>`).join('');
+}
+
+/* =========================================================
+   6. LISTS
+   ========================================================= */
+function listModal(id){
+  const l = id ? getList(id) : null;
+  openModal(`
+    <h2>${l ? 'Edit list' : 'New list'}</h2>
+    <label>List name (e.g. Mr DIY)</label>
+    <input type="text" id="lTitle" value="${esc(l ? l.title : '')}" placeholder="Mr DIY">
+    <label>Category</label>
+    <select id="lCat">${CATS.map(c => `<option value="${c.id}" ${(l ? l.cat : view.cat) === c.id ? 'selected' : ''}>${c.ico} ${c.name}</option>`).join('')}</select>
+    <label>Reminder for the whole list (optional)</label>
+    <input type="datetime-local" id="lWhen" value="${toLocalInput(l && !l.fired && l.remindAt)}">
+    ${reminderNote()}
+    <div class="btns">
+      <button class="btn primary" onclick="saveList('${id || ''}')">Save</button>
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      ${l ? `<button class="btn danger" onclick="deleteList('${l.id}')">Delete list</button>` : ''}
+    </div>`);
+}
+function reminderNote(){
+  return cfg.url ? '<div class="muted" style="margin-top:6px">📲 You\'ll get it on Telegram.</div>'
+                 : '<div class="muted" style="margin-top:6px">⚠️ Connect Telegram (⚙️) to receive reminders.</div>';
+}
+function saveList(id){
+  const title = $('#lTitle').value.trim();
+  if(!title) return toast('Please type a list name');
+  const when = $('#lWhen').value, remindAt = when ? new Date(when).getTime() : null, cat = $('#lCat').value;
+  closeModal(); view.cat = cat;
+  if(id) doOp({type:'updateList', id, title, cat, remindAt});
+  else { const nid = uid(); doOp({type:'addList', id:nid, cat, title, remindAt, created:Date.now()}); openList(nid); }
+}
+function deleteList(id){
+  if(!confirm('Delete this list and all its tasks?')) return;
+  closeModal(); view.page = 'cat';
+  doOp({type:'deleteList', id});
+}
+
+/* =========================================================
+   7. TASKS (text, voice, or both)
+   ========================================================= */
+let editingTask = null, draftAudio = null, rec = null, chunks = [];
+
+function taskModal(id){
+  const l = getList(view.listId);
+  const t = id ? l.tasks.find(x => x.id === id) : null;
+  if(!t && l.tasks.length >= MAX_TASKS) return toast(`Max ${MAX_TASKS} tasks per list`);
+  editingTask = id || null;
+  draftAudio = t && t.voice ? {id:t.voice} : null;
+  openModal(`
+    <h2>${t ? 'Edit task' : 'New task'}</h2>
+    <label>Type your task (optional if you record)</label>
+    <textarea id="tText" placeholder="e.g. Buy 2 light bulbs">${esc(t ? t.text : '')}</textarea>
+    <label>Voice note (optional)</label>
+    <div class="btns" style="margin-top:0">
+      <button class="btn" id="recBtn" onclick="toggleRec()">🎤 ${draftAudio ? 'Record again' : 'Record'}</button>
+      <label class="btn" style="margin:0;color:var(--ink);font-size:15px">📁 Pick audio file
+        <input type="file" accept="audio/*" capture style="display:none" onchange="pickAudio(this)"></label>
+      <button class="btn danger" id="rmAud" style="display:${draftAudio ? 'inline-block' : 'none'}" onclick="removeAudio()">Remove voice</button>
+    </div>
+    <audio id="audPrev" controls style="display:none"></audio>
+    <label>Reminder (optional)</label>
+    <input type="datetime-local" id="tWhen" value="${toLocalInput(t && !t.fired && t.remindAt)}">
+    ${reminderNote()}
+    <div class="btns">
+      <button class="btn primary" onclick="saveTask()">Save</button>
+      <button class="btn" onclick="closeModal()">Cancel</button>
+      ${t ? `<button class="btn danger" onclick="deleteTask('${t.id}')">Delete task</button>` : ''}
+    </div>`);
+  if(draftAudio){
+    getAudio(draftAudio.id).then(b => { if(b){ const p = $('#audPrev'); p.src = URL.createObjectURL(b); p.style.display = 'block'; } });
+  }
+}
+
+async function toggleRec(){
+  const b = $('#recBtn');
+  if(rec && rec.state === 'recording'){ rec.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+    rec = new MediaRecorder(stream); chunks = [];
+    rec.ondataavailable = e => chunks.push(e.data);
+    rec.onstop = () => {
+      stream.getTracks().forEach(tr => tr.stop());
+      setDraftAudio(new Blob(chunks, {type: rec.mimeType || 'audio/webm'}));
+      b.textContent = '🎤 Record again'; b.classList.remove('rec');
+    };
+    rec.start();
+    b.textContent = '⏹ Stop recording'; b.classList.add('rec');
+  } catch(e){ toast('Microphone not allowed here. Use “Pick audio file” instead.'); }
+}
+function pickAudio(input){ if(input.files[0]) setDraftAudio(input.files[0]); }
+function setDraftAudio(blob){
+  draftAudio = {blob};
+  const p = $('#audPrev'); p.src = URL.createObjectURL(blob); p.style.display = 'block';
+  $('#rmAud').style.display = 'inline-block';
+}
+function removeAudio(){
+  draftAudio = null;
+  const p = $('#audPrev'); p.removeAttribute('src'); p.style.display = 'none';
+  $('#rmAud').style.display = 'none';
+  $('#recBtn').textContent = '🎤 Record';
+}
+
+async function saveTask(){
+  if(rec && rec.state === 'recording') return toast('Stop the recording first');
+  const l = getList(view.listId);
+  const text = $('#tText').value.trim();
+  const when = $('#tWhen').value, remindAt = when ? new Date(when).getTime() : null;
+  if(!text && !draftAudio) return toast('Type something or record a voice note');
+
+  let voice = draftAudio ? draftAudio.id : null;
+  if(draftAudio && draftAudio.blob){                  // new recording: keep on phone until uploaded
+    voice = 'local:' + uid();
+    try { await putAudio(voice, draftAudio.blob); } catch(e){ voice = null; toast('Could not save voice note'); }
+  }
+  closeModal();
+  if(editingTask) doOp({type:'updateTask', id:editingTask, text, voice, remindAt});
+  else doOp({type:'addTask', id:uid(), listId:l.id, text, done:false, voice, remindAt});
+}
+function deleteTask(id){
+  if(!confirm('Delete this task?')) return;
+  closeModal();
+  doOp({type:'deleteTask', id});
+}
+function toggleTask(id){
+  const t = getList(view.listId).tasks.find(x => x.id === id);
+  doOp({type:'updateTask', id, done:!t.done});
+}
+
+/* =========================================================
+   8. QUICK ADD: paste many lines → many tasks
+   ========================================================= */
+let pasteDraft = '', pasteItems = [];
+
+function pasteBoxHtml(){
+  return `<div class="card">
+    <div class="title">📋 Quick add</div>
+    <div class="muted" style="margin:4px 0 8px">Paste a list – one task per line. Bullets are removed. ~crossed out~ lines are added as done. Add <b>@ 5pm</b> or <b>@ tomorrow 9am</b> after a task for a reminder.</div>
+    <textarea class="paste" id="pasteBox" oninput="pasteDraft=this.value"
+      placeholder="- beras sumo&#10;- crab fillet @ 6pm&#10;- kentang 4 bijik kecik">${esc(pasteDraft)}</textarea>
+    <div class="btns" style="margin-top:10px">
+      <button class="btn primary" onclick="startPaste()">➕ Add as tasks</button>
+      <button class="btn" onclick="pasteFromClipboard()">📋 Paste</button>
+      <button class="btn" onclick="pasteDraft='';render()">Clear</button>
+    </div>
+  </div>`;
+}
+async function pasteFromClipboard(){
+  try {
+    const txt = await navigator.clipboard.readText();
+    pasteDraft = (pasteDraft ? pasteDraft + '\n' : '') + txt; render();
+  } catch(e){ toast('Long-press inside the box and choose Paste instead'); }
+}
+
+function parseLines(text){
+  const out = [];
+  for(const raw of text.split(/\r?\n/)){
+    let s = raw.replace(/[​-‍⁠﻿ ]/g, ' ').trim();
+    let done = false;
+    s = s.replace(/^([-–—•·*+▪●○◦➤►]|\d+[.)])\s*/, '');
+    const cb = s.match(/^\[( |x|X)?\]\s*/);
+    if(cb){ if(cb[1] && cb[1].toLowerCase() === 'x') done = true; s = s.slice(cb[0].length); }
+    if(/^[✓✔☑✅]/.test(s)){ done = true; s = s.replace(/^[✓✔☑✅]\s*/, ''); }
+    const m = s.match(/^~+(.*?)~+$/);
+    if(m){ done = true; s = m[1]; }
+    s = s.trim();
+    let remindAt = null;
+    const at = s.match(/^(.*?)\s*@\s*(.+)$/);
+    if(at){ const ts = parseWhen(at[2]); if(ts && ts > Date.now()){ remindAt = ts; s = at[1].trim(); } }
+    if(s) out.push({text:s, done, remindAt});
+  }
+  return out;
+}
+
+// understands: 5pm, 5:30pm, 17:45, tomorrow/esok, friday, 25/12, in 30 min, 2h, tonight
+function parseWhen(input){
+  const s = ' ' + String(input).toLowerCase().trim() + ' ';
+  const now = Date.now();
+  let m = s.match(/\bin\s*(\d+)\s*(m|min|mins|minute|minutes|minit|h|hr|hrs|hour|hours|jam)\b/) ||
+          s.match(/^\s*(\d+)\s*(m|min|mins|minit|h|hr|hrs|jam)\s*$/);
+  if(m) return now + Number(m[1]) * (/^(h|hr|hrs|hour|hours|jam)$/.test(m[2]) ? 3600000 : 60000);
+  const today = new Date();
+  let y = today.getFullYear(), mo = today.getMonth(), d = today.getDate(), dateGiven = false, dmNoYear = false;
+  if(/\b(tomorrow|tmr|tmrw|esok|besok)\b/.test(s)){ const t = new Date(now + 86400000); y = t.getFullYear(); mo = t.getMonth(); d = t.getDate(); dateGiven = true; }
+  else if(/\b(today|tonight|hari ini|malam ini)\b/.test(s)) dateGiven = true;
+  m = s.match(/\b(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?\b/);
+  if(m){ d = +m[1]; mo = +m[2] - 1; if(m[3]) y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; else dmNoYear = true; dateGiven = true; }
+  const days = ['sun','mon','tue','wed','thu','fri','sat'];
+  m = s.match(/\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/);
+  if(m && !dateGiven){
+    let add = (days.indexOf(m[1]) - today.getDay() + 7) % 7; if(add === 0) add = 7;
+    const t = new Date(now + add * 86400000); y = t.getFullYear(); mo = t.getMonth(); d = t.getDate(); dateGiven = true;
+  }
+  let h = null, mi = 0;
+  m = s.match(/\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b/);
+  if(m){ h = +m[1] % 12 + (m[3] === 'pm' ? 12 : 0); mi = m[2] ? +m[2] : 0; }
+  else { m = s.match(/\b(\d{1,2})[:.](\d{2})\b/); if(m){ h = +m[1]; mi = +m[2]; } }
+  if(h === null && /\b(tonight|malam ini)\b/.test(s)) h = 20;
+  if(h === null){ if(!dateGiven) return null; h = 9; }
+  if(h > 23 || mi > 59 || mo > 11 || d < 1 || d > 31) return null;
+  let ts = new Date(y, mo, d, h, mi).getTime();
+  if(ts <= now && !dateGiven) ts += 86400000;
+  if(ts <= now && dmNoYear) ts = new Date(y + 1, mo, d, h, mi).getTime();
+  return ts;
+}
+
+function startPaste(){
+  pasteItems = parseLines(pasteDraft);
+  if(!pasteItems.length) return toast('Paste or type something first');
+  const hasLists = data.lists.length > 0;
+  let lastCat = LS.get('mytodo_lastcat', 'groceries');
+  openModal(`
+    <h2>Add ${pasteItems.length} task${pasteItems.length == 1 ? '' : 's'}</h2>
+    <div class="preview">${pasteItems.map(i => `<div class="${i.done ? 'd' : ''}">• ${esc(i.text)}${i.remindAt ? ' <span class="bell">⏰ ' + fmt(i.remindAt) + '</span>' : ''}</div>`).join('')}</div>
+    <label>Where should they go?</label>
+    <div class="choice">
+      <label><input type="radio" name="pmode" value="new" checked onchange="pasteMode()">🆕 New list</label>
+      ${hasLists ? `<label><input type="radio" name="pmode" value="old" onchange="pasteMode()">📂 Existing list</label>` : ''}
+    </div>
+    <div id="pNew">
+      <label>New list name</label>
+      <input type="text" id="pTitle" placeholder="e.g. Mr DIY">
+      <label>Category</label>
+      <select id="pCat">${CATS.map(c => `<option value="${c.id}" ${c.id === lastCat ? 'selected' : ''}>${c.ico} ${c.name}</option>`).join('')}</select>
+    </div>
+    <div id="pOld" style="display:none">
+      <label>Choose list</label>
+      <select id="pOldSel">${data.lists.map(l => `<option value="${l.id}">${catOf(l.cat).ico} ${esc(l.title)} (${l.tasks.length}/${MAX_TASKS})</option>`).join('')}</select>
+    </div>
+    <div class="muted" style="margin-top:10px">Max ${MAX_TASKS} tasks per list. Extra tasks go into a new “(2)” list automatically.</div>
+    <div class="btns">
+      <button class="btn primary" onclick="doPaste()">Add tasks</button>
+      <button class="btn" onclick="closeModal()">Cancel</button>
+    </div>`);
+}
+function pasteMode(){
+  const mode = document.querySelector('input[name=pmode]:checked').value;
+  $('#pNew').style.display = mode === 'new' ? 'block' : 'none';
+  $('#pOld').style.display = mode === 'old' ? 'block' : 'none';
+}
+function doPaste(){
+  const mode = document.querySelector('input[name=pmode]:checked').value;
+  const ops = [];
+  let listId, cat, baseTitle, count;
+  if(mode === 'old'){
+    const l = getList($('#pOldSel').value);
+    listId = l.id; cat = l.cat; baseTitle = l.title; count = l.tasks.length;
+  } else {
+    cat = $('#pCat').value;
+    baseTitle = $('#pTitle').value.trim() || ('List ' + new Date().toLocaleDateString());
+    listId = uid(); count = 0;
+    ops.push({type:'addList', id:listId, cat, title:baseTitle, remindAt:null, created:Date.now()});
+  }
+  LS.set('mytodo_lastcat', cat);
+  const firstId = listId;
+  let part = 1, extra = 0;
+  for(const it of pasteItems){
+    if(count >= MAX_TASKS){
+      part++; extra++; listId = uid(); count = 0;
+      ops.push({type:'addList', id:listId, cat, title:`${baseTitle} (${part})`, remindAt:null, created:Date.now()});
+    }
+    ops.push({type:'addTask', id:uid(), listId, text:it.text, done:it.done, voice:null, remindAt:it.remindAt});
+    count++;
+  }
+  ops.forEach(op => { applyOp(data, op); queue.push(op); });
+  saveAll();
+  pasteDraft = ''; pasteItems = [];
+  closeModal();
+  view.cat = cat;
+  openList(firstId);
+  flush();
+  toast(extra ? `Added! List was full, so ${extra} extra list${extra > 1 ? 's were' : ' was'} made` : 'Tasks added!');
+}
+
+/* =========================================================
+   9. TELEGRAM / SYNC SETTINGS
+   ========================================================= */
+function settingsModal(){
+  openModal(`
+    <h2>🤖 Telegram & sync</h2>
+    <div class="muted">Paste the 2 things from your Google Apps Script setup.</div>
+    <label>Server URL (ends with /exec)</label>
+    <input type="url" id="sUrl" value="${esc(cfg.url)}" placeholder="https://script.google.com/macros/s/.../exec">
+    <label>Secret key (your APP_KEY)</label>
+    <input type="text" id="sKey" value="${esc(cfg.key)}" placeholder="kanisen-todo-8823-xyz">
+    <div id="sMsg" style="margin-top:12px">${statusText()}</div>
+    ${cfg.bot ? `<a class="btn" style="margin-top:12px" href="https://t.me/${esc(cfg.bot)}">💬 Open @${esc(cfg.bot)} in Telegram</a>` : ''}
+    <div class="btns">
+      <button class="btn primary" onclick="saveSettings()">Save & connect</button>
+      <button class="btn" onclick="closeModal()">Close</button>
+      ${cfg.url ? '<button class="btn" onclick="sync().then(()=>{$(\'#sMsg\').innerHTML=statusText()})">🔄 Sync now</button>' : ''}
+    </div>`);
+}
+function statusText(){
+  if(!cfg.url) return '<span class="muted">Not connected – data is only on this phone.</span>';
+  if(syncState === 'ok') return '<span class="ok">☁️ Connected and synced</span>';
+  if(syncState === 'offline') return `<span class="err">⚠️ Can't reach server${queue.length ? ' – ' + queue.length + ' change(s) waiting' : ''}</span>`;
+  return '<span class="muted">🔄 Syncing…</span>';
+}
+async function saveSettings(){
+  const url = $('#sUrl').value.trim(), key = $('#sKey').value.trim();
+  const msg = $('#sMsg');
+  if(!url){ cfg = {url:'', key:'', bot:''}; LS.set('mytodo_cfg', cfg); setSync('local'); msg.innerHTML = statusText(); return; }
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { msg.innerHTML = '<span class="err">The URL should start with https://script.google.com and end with /exec</span>'; return; }
+  msg.innerHTML = '<span class="muted">🔄 Connecting…</span>';
+  const old = cfg;
+  cfg = {url, key, bot:''};
+  try {
+    const r = await apiGet({});
+    cfg.bot = r.bot || '';
+    LS.set('mytodo_cfg', cfg);
+    await flush();
+    await sync();
+    settingsModal();
+    toast('Connected!');
+  } catch(e){
+    cfg = old;
+    msg.innerHTML = '<span class="err">❌ Could not connect: ' + esc(e.message) + '. Check the URL and key.</span>';
+  }
+}
+
+/* =========================================================
+   10. POP-UP BOX & START
+   ========================================================= */
+function openModal(html){ $('#modalBox').innerHTML = html; $('#modalBg').classList.add('show'); }
+function closeModal(){
+  if(rec && rec.state === 'recording') rec.stop();
+  $('#modalBg').classList.remove('show');
+}
+
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+setSync(cfg.url ? 'busy' : 'local');
+render();
+migrateP.then(sync);
+</script>
+</body>
+</html>
